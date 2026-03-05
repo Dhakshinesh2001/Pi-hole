@@ -1,0 +1,46 @@
+# create ipvlan with name pi-hole_ipvlan_net
+# Assign the subnet according to your router config
+# edit variables in this file to suit your subnet config
+services:
+  # Recursive DNS Server
+  unbound:
+    container_name: unbound
+    image: klutchell/unbound:latest
+    environment:
+      DO_IPV6: no
+    networks:
+      pi-hole_ipvlan_net:
+        ipv4_address: 192.168.1.253
+    restart: unless-stopped
+
+  # Ad-blocking DNS Server
+  pihole:
+    container_name: pihole
+    image: pihole/pihole:latest
+    depends_on:
+      - unbound
+    networks:
+      pi-hole_ipvlan_net:
+        ipv4_address: 192.168.1.254
+    environment:
+       TZ: Asia/Kolkata
+       FTLCONF_webserver_api_password: your-password-for-web-login
+       FTLCONF_dns_listeningMode: all
+      # Pi-hole queries Unbound at its service name on port 5335
+       PIHOLE_DNS: unbound#53
+       FTLCONF_dns_upstreams: unbound#53
+      #WEBPASSWORD: 'pi-hole-pass'
+      # Point Pi-hole to the Unbound container's IP
+       DNS1: '192.168.1.253#53'
+       DNS2: 'no'
+      # Required for ipvlan/macvlan setups
+       INTERFACE: 'eth0' 
+       DNSMASQ_LISTENING: 'all'
+    volumes:
+      - './etc-pihole:/etc/pihole'
+      - './etc-dnsmasq.d:/etc/dnsmasq.d'
+    restart: unless-stopped
+
+networks:
+  pi-hole_ipvlan_net:
+    external: true
